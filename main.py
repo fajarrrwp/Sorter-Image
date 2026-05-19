@@ -8,6 +8,39 @@ from PIL import Image, ImageTk
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("blue")
 
+# --- Colourful UI palette ---
+# Background / accent colours used across the layout.
+COLOR_TOP_BAR = "#1a1140"          # deep indigo top bar
+COLOR_SIDEBAR = "#141b3b"          # deep navy sidebar
+COLOR_IMAGE_FRAME = "#1f2937"      # slate image frame
+COLOR_IMAGE_BORDER = "#a855f7"     # vibrant purple border
+COLOR_ACCENT_TITLE = "#22d3ee"     # cyan accent for titles
+COLOR_PROGRESS = "#fbbf24"         # amber for progress counter
+COLOR_FOLDER_INFO = "#fcd34d"      # warm amber for folder name
+
+# Action button colours: (fg_color, hover_color)
+BTN_OPEN = ("#06b6d4", "#0891b2")   # cyan
+BTN_UNDO = ("#f97316", "#c2410c")   # orange
+BTN_PREV = ("#8b5cf6", "#6d28d9")   # violet
+BTN_NEXT = ("#ec4899", "#be185d")   # pink
+BTN_ADD  = ("#22c55e", "#15803d")   # green
+
+# Category buttons cycle through this palette in order so the sidebar
+# stays colourful no matter how many categories are added.
+CATEGORY_COLORS = [
+    ("#ef4444", "#b91c1c"),   # red
+    ("#f97316", "#c2410c"),   # orange
+    ("#eab308", "#a16207"),   # yellow
+    ("#22c55e", "#15803d"),   # green
+    ("#14b8a6", "#0f766e"),   # teal
+    ("#06b6d4", "#0891b2"),   # cyan
+    ("#3b82f6", "#1d4ed8"),   # blue
+    ("#8b5cf6", "#6d28d9"),   # violet
+    ("#ec4899", "#be185d"),   # pink
+    ("#f43f5e", "#9f1239"),   # rose
+]
+
+
 class CategoryDialog(ctk.CTkToplevel):
     def __init__(self, parent, callback):
         super().__init__(parent)
@@ -17,18 +50,27 @@ class CategoryDialog(ctk.CTkToplevel):
         self.transient(parent)
         self.grab_set()
 
-        self.label = ctk.CTkLabel(self, text="Category Name (Folder Name):", font=ctk.CTkFont(weight="bold"))
+        self.label = ctk.CTkLabel(self, text="Category Name (Folder Name):",
+                                  font=ctk.CTkFont(weight="bold"),
+                                  text_color=COLOR_ACCENT_TITLE)
         self.label.pack(pady=(20, 5))
-        self.entry = ctk.CTkEntry(self, width=250)
+        self.entry = ctk.CTkEntry(self, width=250,
+                                  border_color=COLOR_IMAGE_BORDER,
+                                  border_width=2)
         self.entry.pack(pady=5)
         self.entry.focus()
 
-        self.key_label = ctk.CTkLabel(self, text="Shortcut Key (Optional, e.g., '1', 'a'):")
+        self.key_label = ctk.CTkLabel(self, text="Shortcut Key (Optional, e.g., '1', 'a'):",
+                                      text_color=COLOR_FOLDER_INFO)
         self.key_label.pack(pady=(15, 5))
-        self.key_entry = ctk.CTkEntry(self, width=60)
+        self.key_entry = ctk.CTkEntry(self, width=60,
+                                      border_color=COLOR_IMAGE_BORDER,
+                                      border_width=2)
         self.key_entry.pack(pady=5)
 
-        self.btn = ctk.CTkButton(self, text="Add Category", command=self.on_add)
+        self.btn = ctk.CTkButton(self, text="Add Category", command=self.on_add,
+                                 fg_color=BTN_ADD[0], hover_color=BTN_ADD[1],
+                                 font=ctk.CTkFont(weight="bold"))
         self.btn.pack(pady=20)
         
         self.bind("<Return>", lambda e: self.on_add())
@@ -54,6 +96,7 @@ class PhotoSorterApp(ctk.CTk):
         self.current_index = 0
         self.categories = {}   # name -> dict {'folder': path, 'key': shortcut}
         self.history = []      # list of dicts: {'original_path': path, 'new_path': path}
+        self.category_color_index = 0  # rotates through CATEGORY_COLORS
         
         self.current_image_obj = None # To hold reference to prevent garbage collection
 
@@ -69,50 +112,78 @@ class PhotoSorterApp(ctk.CTk):
         self.grid_columnconfigure(1, weight=1)
 
         # --- Top Menu Frame ---
-        self.top_frame = ctk.CTkFrame(self, height=60, corner_radius=0)
+        self.top_frame = ctk.CTkFrame(self, height=60, corner_radius=0,
+                                      fg_color=COLOR_TOP_BAR)
         self.top_frame.grid(row=0, column=0, columnspan=3, sticky="ew")
 
-        self.btn_open_folder = ctk.CTkButton(self.top_frame, text="📁 Open Source Folder", command=self.open_source_folder, font=ctk.CTkFont(weight="bold"))
+        self.btn_open_folder = ctk.CTkButton(self.top_frame, text="📁 Open Source Folder",
+                                             command=self.open_source_folder,
+                                             font=ctk.CTkFont(weight="bold"),
+                                             fg_color=BTN_OPEN[0], hover_color=BTN_OPEN[1])
         self.btn_open_folder.pack(side="left", padx=15, pady=15)
 
-        self.lbl_folder_info = ctk.CTkLabel(self.top_frame, text="No folder selected", text_color="gray")
+        self.lbl_folder_info = ctk.CTkLabel(self.top_frame, text="No folder selected",
+                                            text_color="#94a3b8")
         self.lbl_folder_info.pack(side="left", padx=15, pady=15)
 
-        self.btn_undo = ctk.CTkButton(self.top_frame, text="↩ Undo Last (Ctrl+Z)", command=self.undo_last_move, fg_color="#555555", hover_color="#444444")
+        self.btn_undo = ctk.CTkButton(self.top_frame, text="↩ Undo Last (Ctrl+Z)",
+                                      command=self.undo_last_move,
+                                      fg_color=BTN_UNDO[0], hover_color=BTN_UNDO[1],
+                                      font=ctk.CTkFont(weight="bold"))
         self.btn_undo.pack(side="right", padx=15, pady=15)
 
-        self.lbl_progress = ctk.CTkLabel(self.top_frame, text="0 / 0", font=ctk.CTkFont(size=18, weight="bold"))
+        self.lbl_progress = ctk.CTkLabel(self.top_frame, text="0 / 0",
+                                         font=ctk.CTkFont(size=18, weight="bold"),
+                                         text_color=COLOR_PROGRESS)
         self.lbl_progress.pack(side="right", padx=20, pady=15)
 
         # --- Left Sidebar (Categories) ---
-        self.sidebar_frame = ctk.CTkScrollableFrame(self, width=280, corner_radius=0)
+        self.sidebar_frame = ctk.CTkScrollableFrame(self, width=280, corner_radius=0,
+                                                    fg_color=COLOR_SIDEBAR)
         self.sidebar_frame.grid(row=1, column=0, sticky="nswe")
-        
-        self.lbl_cat_title = ctk.CTkLabel(self.sidebar_frame, text="Categories", font=ctk.CTkFont(size=20, weight="bold"))
+
+        self.lbl_cat_title = ctk.CTkLabel(self.sidebar_frame, text="🎨 Categories",
+                                          font=ctk.CTkFont(size=20, weight="bold"),
+                                          text_color=COLOR_ACCENT_TITLE)
         self.lbl_cat_title.pack(pady=(20, 10))
 
-        self.btn_add_cat = ctk.CTkButton(self.sidebar_frame, text="+ Add Category", command=self.add_category_dialog, fg_color="#28a745", hover_color="#218838")
+        self.btn_add_cat = ctk.CTkButton(self.sidebar_frame, text="+ Add Category",
+                                         command=self.add_category_dialog,
+                                         fg_color=BTN_ADD[0], hover_color=BTN_ADD[1],
+                                         font=ctk.CTkFont(weight="bold"))
         self.btn_add_cat.pack(pady=10, fill="x", padx=20)
 
         self.category_buttons_frame = ctk.CTkFrame(self.sidebar_frame, fg_color="transparent")
         self.category_buttons_frame.pack(fill="both", expand=True, pady=10)
 
         # --- Main Image View ---
-        self.image_frame = ctk.CTkFrame(self, corner_radius=10)
+        self.image_frame = ctk.CTkFrame(self, corner_radius=12,
+                                        fg_color=COLOR_IMAGE_FRAME,
+                                        border_color=COLOR_IMAGE_BORDER,
+                                        border_width=3)
         self.image_frame.grid(row=1, column=1, sticky="nswe", padx=15, pady=15)
         self.image_frame.pack_propagate(False)
 
-        self.lbl_image = ctk.CTkLabel(self.image_frame, text="Open a folder to start sorting\n\nUse Left/Right arrows to skip photos", font=ctk.CTkFont(size=20))
+        self.lbl_image = ctk.CTkLabel(self.image_frame,
+                                      text="Open a folder to start sorting\n\nUse Left/Right arrows to skip photos",
+                                      font=ctk.CTkFont(size=20),
+                                      text_color="#cbd5e1")
         self.lbl_image.pack(expand=True, fill="both")
-        
+
         # --- Bottom Controls ---
         self.bottom_controls = ctk.CTkFrame(self, height=60, fg_color="transparent")
         self.bottom_controls.grid(row=2, column=1, pady=(0, 15))
-        
-        self.btn_prev = ctk.CTkButton(self.bottom_controls, text="◀ Previous", command=self.prev_image, width=120)
+
+        self.btn_prev = ctk.CTkButton(self.bottom_controls, text="◀ Previous",
+                                      command=self.prev_image, width=120,
+                                      fg_color=BTN_PREV[0], hover_color=BTN_PREV[1],
+                                      font=ctk.CTkFont(weight="bold"))
         self.btn_prev.pack(side="left", padx=10)
-        
-        self.btn_next = ctk.CTkButton(self.bottom_controls, text="Next ▶", command=self.next_image, width=120)
+
+        self.btn_next = ctk.CTkButton(self.bottom_controls, text="Next ▶",
+                                      command=self.next_image, width=120,
+                                      fg_color=BTN_NEXT[0], hover_color=BTN_NEXT[1],
+                                      font=ctk.CTkFont(weight="bold"))
         self.btn_next.pack(side="left", padx=10)
 
         # Handle window resizing smoothly
@@ -123,7 +194,8 @@ class PhotoSorterApp(ctk.CTk):
         folder = filedialog.askdirectory(title="Select Source Folder")
         if folder:
             self.source_folder = folder
-            self.lbl_folder_info.configure(text=f"Folder: {os.path.basename(folder)}", text_color="white")
+            self.lbl_folder_info.configure(text=f"Folder: {os.path.basename(folder)}",
+                                           text_color=COLOR_FOLDER_INFO)
             self.load_images_from_folder()
 
     def load_images_from_folder(self):
@@ -237,10 +309,14 @@ class PhotoSorterApp(ctk.CTk):
             btn_text += f"  [{key.upper()}]"
             # Bind the shortcut key
             self.bind(f"<Key-{key}>", lambda e, n=name: self.sort_current_to(n))
-            
-        btn = ctk.CTkButton(self.category_buttons_frame, text=btn_text, 
+
+        fg, hover = CATEGORY_COLORS[self.category_color_index % len(CATEGORY_COLORS)]
+        self.category_color_index += 1
+
+        btn = ctk.CTkButton(self.category_buttons_frame, text=btn_text,
                             command=lambda n=name: self.sort_current_to(n),
-                            height=45, font=ctk.CTkFont(size=14, weight="bold"))
+                            height=45, font=ctk.CTkFont(size=14, weight="bold"),
+                            fg_color=fg, hover_color=hover)
         btn.pack(pady=5, padx=15, fill="x")
 
     def sort_current_to(self, category_name):
